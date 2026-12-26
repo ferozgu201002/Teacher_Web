@@ -323,3 +323,112 @@ footer a { color: #6ee7b7; }
     max-height: 360px;
   }
 }
+
+
+/* Study Material Hierarchical View (Class -> Subject -> Chapter/Topic) */
+.study-class-section {
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.study-class-header {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  padding: 1rem 1.35rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+
+.study-class-header span.count-pill {
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+}
+
+.study-class-body {
+  padding: 1.25rem;
+}
+
+.study-class-body.collapsed {
+  display: none;
+}
+
+.study-subject-block {
+  margin-bottom: 1.25rem;
+}
+
+.study-subject-block:last-child {
+  margin-bottom: 0;
+}
+
+.study-subject-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid #d8ede4;
+}
+
+.study-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  margin-bottom: 0.55rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.study-item-row:last-child {
+  margin-bottom: 0;
+}
+
+.study-item-info {
+  flex: 1 1 260px;
+}
+
+.study-item-chapter {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-hover);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.study-item-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.study-item-desc {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.study-item-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+}
