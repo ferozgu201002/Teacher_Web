@@ -1,50 +1,25 @@
-const CACHE_NAME = "feroz-teacher-app-v2";
-const STATIC_ASSETS = [
-  "./",
-  "./index.html",
-  "./courses.html",
-  "./register.html",
-  "./resources.html",
-  "./contact.html",
-  "./styles.css",
-  "./script.js",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
-];
+// Network-only Service Worker
+// Keeps the website installable as a PWA on phones, while always fetching
+// live data directly from the server and Google Sheets (requires internet).
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
+  // Clear any old caches from previous versions
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      )
+      Promise.all(keys.map((key) => caches.delete(key)))
     )
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-
-  // Network-first so code updates and Google Sheet updates appear right away
+  if (event.request.method !== "GET") return;
+  // Always bypass cache and go straight to the network
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && req.url.startsWith(self.location.origin)) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+    fetch(event.request, { cache: "no-store" })
   );
 });

@@ -101,7 +101,7 @@ async function fetchCourses() {
   try {
     // Cache-busting timestamp ensures newly edited sheet rows appear immediately
     const url = `${GOOGLE_SHEET_CSV_URL}${GOOGLE_SHEET_CSV_URL.includes("?") ? "&" : "?"}t=${Date.now()}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("Network error");
     const csv = await res.text();
     const parsed = parseCSV(csv);
@@ -242,3 +242,138 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+
+// =========================================================================
+// VIDEO LECTURES (YouTube, Google Drive, or Direct MP4 links)
+// To manage videos from a Google Sheet:
+// 1. Create a Google Sheet with headers: Title, Subject, ClassLevel, VideoURL, Description
+// 2. File -> Share -> Publish to web -> CSV -> Copy link
+// 3. Paste that link below:
+// =========================================================================
+const VIDEO_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSSx5eESpTqcFcjq96HkDtW9UIkycomZHnaDBQSB3v3xxTf9CNdLxA2voO_xCI3EWoWlkyMuXc0hd27/pub?gid=255400640&single=true&output=csv";
+
+const FALLBACK_VIDEOS = [
+  {
+    Title: "Sample: Introduction to Computer Science",
+    Subject: "Computer Science",
+    ClassLevel: "Classes 6–8",
+    VideoURL: "https://www.youtube.com/watch?v=zOjov-2OZ0E",
+    Description: "Replace this with your own YouTube, Google Drive, or direct MP4 video link inside your Google Sheet."
+  },
+  {
+    Title: "Sample: Mathematics Problem Solving",
+    Subject: "Mathematics",
+    ClassLevel: "Classes 6–10",
+    VideoURL: "https://www.youtube.com/watch?v=Kp2bYWRQylk",
+    Description: "Paste any YouTube or Google Drive share link and it will embed directly on this page."
+  }
+];
+
+function buildVideoEmbed(url) {
+  if (!url) return `<p class="meta">No video link provided.</p>`;
+  const clean = url.trim();
+
+  // YouTube (youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...)
+  const ytMatch = clean.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (ytMatch) {
+    const id = ytMatch[1];
+    return `<div class="video-wrapper"><iframe src="https://www.youtube.com/embed/${id}" allowfullscreen loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
+  }
+
+  // Google Drive (drive.google.com/file/d/FILE_ID/view...)
+  const gdMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || clean.match(/drive\.google\.com\/.*[?&]id=([a-zA-Z0-9_-]+)/);
+  if (gdMatch) {
+    const id = gdMatch[1];
+    return `<div class="video-wrapper"><iframe src="https://drive.google.com/file/d/${id}/preview" allowfullscreen loading="lazy" allow="autoplay"></iframe></div>`;
+  }
+
+  // Direct video file (.mp4, .webm, .ogg)
+  return `<div class="video-wrapper"><video controls preload="metadata"><source src="${clean}" />Your browser does not support embedded video playback.</video></div>`;
+}
+
+async function fetchVideos() {
+  if (!VIDEO_SHEET_CSV_URL || VIDEO_SHEET_CSV_URL.includes("YOUR_VIDEO_SHEET_CSV_URL")) {
+    return { videos: FALLBACK_VIDEOS, source: "demo" };
+  }
+  try {
+    const url = `${VIDEO_SHEET_CSV_URL}${VIDEO_SHEET_CSV_URL.includes("?") ? "&" : "?"}t=${Date.now()}`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("Network error");
+    const csv = await res.text();
+    const parsed = parseCSV(csv);
+    if (parsed.length === 0) throw new Error("Empty sheet");
+    return { videos: parsed, source: "sheet" };
+  } catch (err) {
+    console.warn("Using fallback videos:", err);
+    return { videos: FALLBACK_VIDEOS, source: "fallback" };
+  }
+}
+
+function renderVideos(videos) {
+  const container = document.getElementById("videos-grid");
+  if (!container) return;
+  if (videos.length === 0) {
+    container.innerHTML = `<div class="card"><p>No videos match your search. Try clearing the filter.</p></div>`;
+    return;
+  }
+  container.innerHTML = videos.map(v => `
+    <div class="card">
+      <div>
+        ${buildVideoEmbed(v.VideoURL)}
+        <span class="badge">${v.Subject || "Lecture"}</span>
+        <h3>${v.Title || "Untitled Video"}</h3>
+        <div class="meta">${v.ClassLevel || "All Classes"}</div>
+        <p>${v.Description || ""}</p>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function initVideosPage() {
+  const grid = document.getElementById("videos-grid");
+  if (!grid) return;
+
+  const statusEl = document.getElementById("video-sheet-status");
+  const searchInput = document.getElementById("video-search");
+  const subjectSelect = document.getElementById("video-subject-filter");
+
+  const { videos, source } = await fetchVideos();
+  if (statusEl) {
+    if (source === "sheet") {
+      statusEl.textContent = "Live-synced with your Google Sheet. Add or remove video links in the sheet and they update here automatically.";
+    } else if (source === "demo") {
+      statusEl.textContent = "Showing sample videos. Upload videos_template.csv to Google Sheets and paste its published CSV link into script.js to sync live.";
+    } else {
+      statusEl.textContent = "Could not load video sheet right now — showing sample videos.";
+    }
+  }
+
+  const subjects = [...new Set(videos.map(v => v.Subject).filter(Boolean))];
+  if (subjectSelect) {
+    subjects.forEach(sub => {
+      const opt = document.createElement("option");
+      opt.value = sub;
+      opt.textContent = sub;
+      subjectSelect.appendChild(opt);
+    });
+  }
+
+  function applyFilters() {
+    const q = (searchInput?.value || "").toLowerCase();
+    const sub = subjectSelect?.value || "";
+    const filtered = videos.filter(v => {
+      const matchesText = `${v.Title} ${v.Description} ${v.ClassLevel}`.toLowerCase().includes(q);
+      const matchesSub = !sub || v.Subject === sub;
+      return matchesText && matchesSub;
+    });
+    renderVideos(filtered);
+  }
+
+  searchInput?.addEventListener("input", applyFilters);
+  subjectSelect?.addEventListener("change", applyFilters);
+  renderVideos(videos);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initVideosPage();
+});
